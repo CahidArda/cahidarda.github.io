@@ -21,7 +21,7 @@ export interface ListEntry {
 }
 
 // Show all owned repos (forks/archived are already filtered out in getProjects).
-const REPO_LIMIT = 100;
+const REPO_LIMIT = Infinity;
 
 export async function getEntries(): Promise<ListEntry[]> {
   // Series member pages are hidden from the index; only the landing page (which

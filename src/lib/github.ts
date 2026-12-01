@@ -75,22 +75,31 @@ function toProject(r: Repo): Project {
   };
 }
 
+// Walk every page: forks (e.g. from PRs to other projects) count toward each
+// page of 100, so filtering one page would push older own repos off the index.
+const MAX_PAGES = 10;
+
 async function fetchOwnRepos(headers: Record<string, string>): Promise<Repo[]> {
   try {
-    const res = await fetch(
-      `https://api.github.com/users/${GITHUB_USER}/repos?sort=created&direction=desc&per_page=100`,
-      { headers },
-    );
-    if (!res.ok) {
-      console.warn(`[github] repos fetch failed: ${res.status} ${res.statusText}`);
-      return [];
+    const all: Repo[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const res = await fetch(
+        `https://api.github.com/users/${GITHUB_USER}/repos?sort=created&direction=desc&per_page=100&page=${page}`,
+        { headers },
+      );
+      if (!res.ok) {
+        console.warn(`[github] repos fetch failed: ${res.status} ${res.statusText}`);
+        return [];
+      }
+      const parsed = z.array(RepoSchema).safeParse(await res.json());
+      if (!parsed.success) {
+        console.warn('[github] unexpected repos payload shape');
+        return [];
+      }
+      all.push(...parsed.data);
+      if (parsed.data.length < 100) break;
     }
-    const parsed = z.array(RepoSchema).safeParse(await res.json());
-    if (!parsed.success) {
-      console.warn('[github] unexpected repos payload shape');
-      return [];
-    }
-    return parsed.data.filter((r) => !r.fork && !r.archived);
+    return all.filter((r) => !r.fork && !r.archived);
   } catch (err) {
     console.warn('[github] repos fetch error:', err instanceof Error ? err.message : err);
     return [];
